@@ -71,15 +71,18 @@ Pada Tes 2 dan Tes 3, item pertama sebenarnya valid dan sempat diproses. Namun k
 
 ### Bukti Tes 1 (benar semua)
 
-<!-- TEMPEL SCREENSHOT HASIL THUNDER/POSTMAN TES 1 DI SINI (drag and drop gambar ke editor) -->
+<img width="770" height="385" alt="image" src="https://github.com/user-attachments/assets/f6668294-3aa8-48da-8ea0-12eb82f75189" />
+
 
 ### Bukti Tes 2 (stok tidak cukup)
 
-<!-- TEMPEL SCREENSHOT HASIL TES 2 DI SINI -->
+<img width="767" height="304" alt="image" src="https://github.com/user-attachments/assets/2f990475-b914-4542-af92-b534a82ce668" />
+
 
 ### Bukti Tes 3 (buku tidak ditemukan)
 
-<!-- TEMPEL SCREENSHOT HASIL TES 3 DI SINI -->
+<img width="769" height="311" alt="image" src="https://github.com/user-attachments/assets/04252f11-92f1-4f8c-a1c7-9dc36da7029c" />
+
 
 ## 7. Kesimpulan
 
