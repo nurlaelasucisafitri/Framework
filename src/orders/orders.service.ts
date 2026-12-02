@@ -39,34 +39,60 @@ export class OrdersService {
     }
 
     // membuat order + order_items, stok buku berkurang (satu transaksi)
+    // semua berhasil -> commit (data tersimpan)
+    // ada yang gagal -> rollback (tidak ada yang tersimpan)
     async create(dto: CreateOrderDto): Promise<Order> {
-        const orderId = await this.dataSource.transaction(async (manager) => {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction(); // mulai transaksi
+
+        try {
+            const manager = queryRunner.manager;
+
             const customer = await manager.findOneBy(Customer, { id: dto.customer_id });
             if (!customer) {
                 throw new NotFoundException(`Customer ${dto.customer_id} tidak ditemukan`);
             }
 
+            // 1. Buat order baru
+            const newOrder = manager.create(Order, {
+                customer,
+                order_number: `ORD-${Date.now()}`,
+                status: 'pending',
+                total_amount: 0,
+            });
+
+            // 2. Simpan order
+            const order = await manager.save(newOrder);
+
             let total = 0;
             const items: OrderItem[] = [];
 
+            // 3. Membuat order detail untuk setiap item
             for (const item of dto.items) {
+                // 4. Jika buku tidak ditemukan, throw error
                 const book = await manager.findOneBy(Book, { id: item.book_id });
                 if (!book) {
                     throw new NotFoundException(`Buku ${item.book_id} tidak ditemukan`);
                 }
+
+                // 5. Periksa apakah stok buku cukup
                 if (!book.is_available || book.stock < item.quantity) {
                     throw new BadRequestException(`Stok buku "${book.title}" tidak cukup`);
                 }
+
+                // 6. Jika stok cukup, kurangi stok buku
+                book.stock -= item.quantity;
+                await manager.save(book);
 
                 const price = Number(book.price);
                 const subtotal = price * item.quantity;
                 total += subtotal;
 
-                book.stock -= item.quantity;
-                await manager.save(book);
-
+                // 7. Buat order detail
                 items.push(
                     manager.create(OrderItem, {
+                        order,
                         book,
                         quantity: item.quantity,
                         price,
@@ -75,24 +101,21 @@ export class OrdersService {
                 );
             }
 
-            const order = await manager.save(
-                manager.create(Order, {
-                    customer,
-                    order_number: `ORD-${Date.now()}`,
-                    status: 'pending',
-                    total_amount: total,
-                }),
-            );
-
-            for (const item of items) {
-                item.order = order;
-            }
+            // 8. Simpan order detail
             await manager.save(items);
 
-            return order.id;
-        });
+            // perbarui total harga setelah semua item dihitung
+            order.total_amount = total;
+            await manager.save(order);
 
-        return await this.findById(orderId);
+            await queryRunner.commitTransaction(); // semua berhasil -> simpan permanen
+            return await this.findById(order.id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction(); // ada yang gagal -> batalkan semua
+            throw error;
+        } finally {
+            await queryRunner.release(); // kembalikan koneksi
+        }
     }
 
     async updateStatus(id: string, dto: UpdateOrderStatusDto): Promise<Order> {
