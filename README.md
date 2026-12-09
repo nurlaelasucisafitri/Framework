@@ -1,89 +1,69 @@
-# BookStore API: Transaksi Order (Semua Berhasil atau Semua Batal)
+## Auth, RBAC, dan ABAC (JWT + Role/Permission berbasis database + CASL)
 
-Dokumen ini menjelaskan penerapan **database transaction** pada pembuatan order di proyek BookStore (NestJS + TypeORM + PostgreSQL), beserta bukti pengujiannya.
+Proyek BookStore API (NestJS 12, TypeORM, PostgreSQL) dilengkapi autentikasi JWT dan kontrol akses:
 
-> Prinsip yang diterapkan: **jika semua langkah berhasil, data disimpan. Jika ada satu langkah yang gagal, tidak ada data yang tersimpan.**
+- **Autentikasi:** register dan login, password di-hash dengan Argon2id, JWT berisi `sub` saja dan berlaku 15 menit.
+- **RBAC:** role dan permission disimpan di database (`roles`, `permissions`, `user_roles`, `role_permissions`) dan dibaca di setiap request, sehingga perubahan role langsung berlaku tanpa login ulang.
+- **ABAC (CASL):** `editor` hanya boleh mengubah buku miliknya sendiri (`books.created_by = id user`).
+- **Status error:** `401` = belum login atau token tidak valid, `403` = sudah login tetapi tidak punya izin.
 
----
+### Menjalankan
+```bash
+cp .env.example .env        # isi DB_*, JWT_SECRET (min. 32 karakter)
+docker compose up -d        # PostgreSQL
+npm install
+npm run seed                # role, permission, dan akun demo (aman diulang)
+npm run start:dev           # http://localhost:3000
+```
+Membuat `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 
-## 1. Penjelasan singkat
-
-Saat pelanggan membuat pesanan, sistem melakukan beberapa hal sekaligus:
-
-1. membuat data **order**,
-2. membuat **order detail** untuk setiap buku yang dipesan,
-3. **mengurangi stok** setiap buku.
-
-Ketiganya harus dianggap **satu paket**. Jika salah satu gagal (misalnya buku tidak ditemukan atau stok tidak cukup), paket tersebut dibatalkan seluruhnya (*rollback*). Dengan begitu tidak pernah ada data yang tersimpan setengah-setengah, misalnya stok sudah berkurang padahal order tidak jadi dibuat.
-
-## 2. Lokasi kode
-
-| Bagian | Lokasi |
-|---|---|
-| Logika pembuatan order dan transaction | `src/orders/orders.service.ts`, method `create()` |
-| Endpoint | `POST /orders` |
-| Validasi input | `src/orders/dto/create-order.dto.ts` |
-
-## 3. Alur pembuatan order
-
-| No | Langkah | Jika gagal |
+### Akun demo (dibuat oleh `npm run seed`)
+| Role | Email | Password |
 |---|---|---|
-| 1 | Buat order baru | |
-| 2 | Simpan order | |
-| 3 | Membuat order detail untuk setiap item | |
-| 4 | Periksa buku: jika tidak ditemukan, lempar error | 404, seluruh proses dibatalkan |
-| 5 | Periksa stok buku cukup atau tidak | 400, seluruh proses dibatalkan |
-| 6 | Jika stok cukup, kurangi stok buku | |
-| 7 | Buat order detail | |
-| 8 | Simpan order detail | |
+| admin | admin@mail.com | admin123456 |
+| editor | editor@mail.com | editor123456 |
+| staff | staff@mail.com | staff123456 |
+| user | user@mail.com | user123456 |
 
-Setelah semua item diproses, total harga order diperbarui. Jika semua langkah lolos, transaksi di-**commit** (disimpan permanen). Jika ada error di langkah mana pun, transaksi di-**rollback** (semua perubahan dibatalkan).
+Akun baru dari `POST /auth/register` otomatis mendapat role `user`.
 
-Kerangka alurnya:
+### Hak akses per role
+| Role | Hak akses |
+|---|---|
+| **admin** | Semua modul, termasuk user, role, dan permission |
+| **editor** | Baca katalog; buat/ubah author, category, publisher; buat buku; ubah buku **milik sendiri** (ABAC); tidak bisa menghapus |
+| **staff** | Baca katalog; kelola customer dan alamat; baca/buat/ubah order, payment, shipment; tidak bisa menghapus |
+| **user** | Baca katalog; kelola customer dan alamat; baca/buat order dan payment; baca shipment |
+| **Guest** (tanpa login) | Hanya `GET` katalog: `/books`, `/categories`, `/publishers`, `/authors` |
 
+### Endpoint utama
+| Method | Path | Keterangan |
+|---|---|---|
+| POST | `/auth/register`, `/auth/login` | publik |
+| GET | `/auth/me` | profil, role, dan permission user yang login |
+| POST/GET/PATCH/DELETE | `/roles`, `/roles/:id` | CRUD role |
+| POST/GET/PATCH/DELETE | `/permissions`, `/permissions/:id` | CRUD permission |
+| **POST** | **`/role/:id/assign-permission`** | body `{ "permission": "<id>" }`, menetapkan permission ke role |
+| **POST** | **`/user/:id/assign-role`** | body `{ "role": "<id>" }`, menetapkan role ke user |
+| DELETE | `/roles/:id/permissions/:permissionId`, `/users/:id/roles/:roleId` | mencabut permission atau role |
+
+Spesifikasi lengkap: [`openapi.yaml`](./openapi.yaml) dan [`docs/API-SPEC-RBAC.md`](./docs/API-SPEC-RBAC.md).
+
+### Pengujian
+Import `bookstore-rbac-skenario.postman_collection.json` ke Postman, lalu **Run** semua folder (88 request, 89 assertion). Skenario yang diuji:
+- **A. Guest:** katalog publik 200; order, customer, users, dan tambah buku tanpa token 401.
+- **B. Admin:** akses users, roles, permissions; membuat dan menghapus data katalog.
+- **C. Editor:** ubah buku sendiri 200, ubah buku milik admin 403 (ABAC), hapus apa pun 403.
+- **D. Staff:** kelola customer, order, payment, shipment 200; tulis katalog dan hapus data 403.
+- **E. User:** register, login, `GET /auth/me` menampilkan role `user`; aksi di luar wewenang 403.
+- **F. Checklist:** CRUD role dan permission, `assign-permission`, dan `assign-role`.
+
+### Struktur kode terkait
 ```
-mulai transaksi
-  coba:
-    1-2. buat dan simpan order
-    3.   untuk setiap item:
-           4. buku tidak ada       -> error 404
-           5. stok tidak cukup     -> error 400
-           6. kurangi stok buku
-           7. buat order detail
-    8.   simpan semua order detail
-    perbarui total harga order
-    COMMIT   (semua berhasil -> tersimpan)
-  jika ada error:
-    ROLLBACK (semua dibatalkan -> tidak ada yang tersimpan)
+src/
+├── auth/         login, register, JWT strategy, JwtAuthGuard
+├── users/ roles/ permissions/   entity, service, controller
+├── casl/         pembuat ability CASL dari permission di database
+├── common/       @RequirePermissions, @Public, PermissionsGuard, daftar action/subject
+└── seed/         data awal role, permission, akun demo (npm run seed)
 ```
-
-## 4. Skenario pengujian dan hasil
-
-Pengujian dilakukan dengan dua jenis skenario sesuai arahan dosen: **satu skenario benar semua** dan **skenario di mana ada yang disalahkan**.
-
-| Skenario | Data yang dikirim | Hasil yang diharapkan | Hasil |
-|---|---|---|---|
-| **Tes 1: benar semua** | Dua buku valid, masing-masing jumlah 1 | Status 201. Order tersimpan, stok kedua buku berkurang 1, total sama dengan harga A + harga B | Sesuai |
-| **Tes 2: stok tidak cukup** | Buku A jumlah 1 (valid), buku B jumlah 9999 (melebihi stok) | Status 400 "Stok buku ... tidak cukup". Order tidak tersimpan, stok A dan B tidak berubah | Sesuai |
-| **Tes 3: buku tidak ditemukan** | Buku A jumlah 1 (valid), buku kedua dengan id yang tidak ada | Status 404 "Buku ... tidak ditemukan". Order tidak tersimpan, stok A tidak berubah | Sesuai |
-
-Pada Tes 2 dan Tes 3, item pertama sebenarnya valid dan sempat diproses. Namun karena item berikutnya gagal, seluruh perubahan dibatalkan. Inilah bukti bahwa transaksi berjalan: stok buku A **tidak berkurang** dan jumlah order **tidak bertambah**.
-
-### Bukti Tes 1 (benar semua)
-
-<img width="770" height="385" alt="image" src="https://github.com/user-attachments/assets/f6668294-3aa8-48da-8ea0-12eb82f75189" />
-
-
-### Bukti Tes 2 (stok tidak cukup)
-
-<img width="767" height="304" alt="image" src="https://github.com/user-attachments/assets/2f990475-b914-4542-af92-b534a82ce668" />
-
-
-### Bukti Tes 3 (buku tidak ditemukan)
-
-<img width="769" height="311" alt="image" src="https://github.com/user-attachments/assets/04252f11-92f1-4f8c-a1c7-9dc36da7029c" />
-
-
-## 7. Kesimpulan
-
-Pembuatan order di BookStore dijalankan dalam satu database transaction. Jika semua langkah berhasil, order, order detail, dan pengurangan stok tersimpan bersama. Jika ada langkah yang gagal, seluruh perubahan dibatalkan sehingga data tetap konsisten.
