@@ -1,0 +1,1215 @@
+openapi: 3.0.3
+info:
+  title: 'BookStore API: Auth, RBAC, dan ABAC'
+  version: 1.0.0
+  description: JWT login, Role & Permission berbasis database, dan aturan per-data (CASL). 401 = belum login, 403 = tidak
+    punya izin.
+servers:
+- url: http://localhost:3000
+tags:
+- name: Auth
+- name: Roles
+- name: Permissions
+- name: Users
+- name: Books
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Daftar akun baru (otomatis role customer)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email sudah terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Login, mengembalikan JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Email atau password salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/me:
+    get:
+      tags:
+      - Auth
+      summary: Profil user yang login + permission-nya
+      security: &id001
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /roles:
+    post:
+      tags:
+      - Roles
+      summary: 'Buat role (butuh permission: create Role)'
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRole'
+      responses:
+        '201':
+          description: Role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Nama role sudah ada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags:
+      - Roles
+      summary: 'Daftar role (butuh permission: read Role)'
+      security: *id001
+      responses:
+        '200':
+          description: Daftar role
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /roles/{id}:
+    get:
+      tags:
+      - Roles
+      summary: 'Detail role (butuh permission: read Role)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: &id002
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Role tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Roles
+      summary: 'Ubah role (butuh permission: update Role)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRole'
+      responses:
+        '200':
+          description: Role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Role tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Nama role sudah ada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Roles
+      summary: 'Hapus role (soft delete) (butuh permission: delete Role)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200': &id003
+          description: Terhapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+        '404':
+          description: Role tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Role masih dipakai user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /role/{id}/assign-permission:
+    post:
+      tags:
+      - Roles
+      summary: 'Tetapkan permission ke role (butuh permission: update Role)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignPermission'
+      responses:
+        '201':
+          description: Role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Role/permission tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Role sudah punya permission ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /roles/{id}/permissions:
+    put:
+      tags:
+      - Roles
+      summary: 'Ganti semua permission role (transaksi) (butuh permission: update Role)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPermissions'
+      responses:
+        '200':
+          description: Role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Role/permission tidak ditemukan; data lama tetap utuh
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /roles/{id}/permissions/{permissionId}:
+    delete:
+      tags:
+      - Roles
+      summary: 'Lepas permission dari role (butuh permission: update Role)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - name: permissionId
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Role tidak punya permission ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /permissions:
+    post:
+      tags:
+      - Permissions
+      summary: 'Buat permission (butuh permission: create Permission)'
+      security: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePermission'
+      responses:
+        '201':
+          description: Permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+        '400':
+          description: action/subject tidak didukung atau conditions tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Permission sudah ada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags:
+      - Permissions
+      summary: 'Daftar permission (butuh permission: read Permission)'
+      security: *id001
+      responses:
+        '200':
+          description: Daftar permission
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Permission'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /permissions/{id}:
+    get:
+      tags:
+      - Permissions
+      summary: 'Detail permission (butuh permission: read Permission)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+        '404':
+          description: Tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Permissions
+      summary: 'Ubah permission (butuh permission: update Permission)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePermission'
+      responses:
+        '200':
+          description: Permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+        '400':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Permission sudah ada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Permissions
+      summary: 'Hapus permission (butuh permission: delete Permission)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200': *id003
+        '404':
+          description: Tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Masih dipakai role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /users:
+    get:
+      tags:
+      - Users
+      summary: 'Daftar user beserta role (butuh permission: read User)'
+      security: *id001
+      responses:
+        '200':
+          description: Daftar user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /users/{id}:
+    get:
+      tags:
+      - Users
+      summary: 'Detail user (butuh permission: read User)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          description: User tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /user/{id}/assign-role:
+    post:
+      tags:
+      - Users
+      summary: 'Tetapkan role ke user (butuh permission: update User)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRole'
+      responses:
+        '201':
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User/role tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: User sudah punya role ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /users/{id}/roles/{roleId}:
+    delete:
+      tags:
+      - Users
+      summary: 'Lepas role dari user (butuh permission: update User)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      - name: roleId
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          description: User tidak punya role ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /books:
+    get:
+      tags:
+      - Books
+      summary: 'Daftar buku (butuh permission: read Book)'
+      security: *id001
+      responses:
+        '200':
+          description: Daftar buku
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Books
+      summary: 'Tambah buku (created_by diisi dari token) (butuh permission: create Book)'
+      security: *id001
+      responses:
+        '201':
+          description: Buku dibuat
+        '400':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /books/{id}:
+    get:
+      tags:
+      - Books
+      summary: 'Detail buku (butuh permission: read Book)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Berhasil
+        '404':
+          description: Buku tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+      - Books
+      summary: 'Ubah buku. ABAC: editor hanya buku miliknya (butuh permission: update Book)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Berhasil
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Buku tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Books
+      summary: 'Hapus buku. ABAC: editor hanya buku miliknya (butuh permission: delete Book)'
+      security: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id002
+      responses:
+        '200':
+          description: Berhasil
+        '403':
+          description: Tidak punya izin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Buku tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Belum login / token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+        error:
+          type: string
+        message:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+    Deleted:
+      type: object
+      properties:
+        message:
+          type: string
+        deletedId: *id002
+    RegisterRequest:
+      type: object
+      properties:
+        nama:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        phone:
+          type: string
+          pattern: ^\d{8,15}$
+        alamat:
+          type: string
+      required:
+      - nama
+      - email
+      - password
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required:
+      - email
+      - password
+    PublicUser:
+      type: object
+      properties:
+        id: *id002
+        nama:
+          type: string
+        email:
+          type: string
+    RegisterResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        user:
+          $ref: '#/components/schemas/PublicUser'
+    LoginResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          description: JWT, payload hanya sub
+        token_type:
+          type: string
+          example: Bearer
+        user:
+          $ref: '#/components/schemas/PublicUser'
+    Me:
+      type: object
+      properties:
+        id: *id002
+        nama:
+          type: string
+        email:
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionRule'
+    PermissionRule:
+      type: object
+      properties:
+        action:
+          type: string
+        subject:
+          type: string
+        conditions:
+          type: object
+          nullable: true
+          additionalProperties: true
+        inverted:
+          type: boolean
+    Permission:
+      type: object
+      properties:
+        id: *id002
+        action:
+          type: string
+          enum:
+          - manage
+          - create
+          - read
+          - update
+          - delete
+        subject:
+          type: string
+          enum:
+          - all
+          - Book
+          - Author
+          - BookAuthor
+          - Category
+          - Publisher
+          - Customer
+          - CustomerAddress
+          - Order
+          - Payment
+          - Shipment
+          - User
+          - Role
+          - Permission
+        conditions:
+          type: object
+          nullable: true
+          example:
+            created_by: $user.id
+        inverted:
+          type: boolean
+        description:
+          type: string
+    CreatePermission:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - manage
+          - create
+          - read
+          - update
+          - delete
+        subject:
+          type: string
+          enum:
+          - all
+          - Book
+          - Author
+          - BookAuthor
+          - Category
+          - Publisher
+          - Customer
+          - CustomerAddress
+          - Order
+          - Payment
+          - Shipment
+          - User
+          - Role
+          - Permission
+        conditions:
+          type: object
+          description: Nilai biasa atau placeholder $user.id
+          example:
+            created_by: $user.id
+        inverted:
+          type: boolean
+        description:
+          type: string
+          maxLength: 500
+      required:
+      - action
+      - subject
+    UpdatePermission:
+      type: object
+      properties:
+        action:
+          type: string
+        subject:
+          type: string
+        conditions:
+          type: object
+        inverted:
+          type: boolean
+        description:
+          type: string
+    Role:
+      type: object
+      properties:
+        id: *id002
+        name:
+          type: string
+          maxLength: 85
+        description:
+          type: string
+        rolePermissions:
+          type: array
+          items:
+            type: object
+            properties:
+              roleId: *id002
+              permissionId: *id002
+              permission:
+                $ref: '#/components/schemas/Permission'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+    CreateRole:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 85
+        description:
+          type: string
+          maxLength: 500
+      required:
+      - name
+    UpdateRole:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 85
+        description:
+          type: string
+          maxLength: 500
+    AssignPermission:
+      type: object
+      properties:
+        permission:
+          type: string
+          format: uuid
+          description: id permission
+      required:
+      - permission
+    SetPermissions:
+      type: object
+      properties:
+        permissionIds:
+          type: array
+          items: *id002
+      required:
+      - permissionIds
+    AssignRole:
+      type: object
+      properties:
+        role:
+          type: string
+          format: uuid
+          description: id role
+      required:
+      - role
+    User:
+      type: object
+      properties:
+        id: *id002
+        nama:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        alamat:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        userRoles:
+          type: array
+          items:
+            type: object
+            properties:
+              userId: *id002
+              roleId: *id002
+              role:
+                $ref: '#/components/schemas/Role'

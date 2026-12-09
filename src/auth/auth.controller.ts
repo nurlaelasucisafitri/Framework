@@ -4,6 +4,7 @@ import { RegisterDto } from './dto/register-dto.js';
 import { LoginDto } from './dto/login-dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../common/guards/permissions.guard.js';
+import { UsersService } from '../users/users.service.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import type { AuthRequest } from '../common/types/auth-request.type.js';
 
@@ -12,6 +13,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly permissionsService: PermissionsService,
+    private readonly usersService: UsersService,
   ) {}
 
   @Post('register')
@@ -30,10 +32,12 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async me(@Req() req: AuthRequest) {
     const permissions = await this.permissionsService.findByUserId(req.user.id);
+    const user = await this.usersService.findOne(req.user.id);
     return {
       id: req.user.id,
       nama: req.user.nama,
       email: req.user.email,
+      roles: user.userRoles.map((ur) => ur.role.name),
       permissions: permissions.map((p) => ({
         action: p.action,
         subject: p.subject,

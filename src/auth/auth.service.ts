@@ -7,7 +7,7 @@ import { RegisterDto } from './dto/register-dto.js';
 import { LoginDto } from './dto/login-dto.js';
 import type { User } from '../users/entities/user.entity.js';
 
-export const DEFAULT_ROLE = 'customer';
+export const DEFAULT_ROLE = 'user';
 
 @Injectable()
 export class AuthService {
