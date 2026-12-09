@@ -1,23 +1,25 @@
-import { IsEmail, IsNotEmpty, IsNumber, IsString, MaxLength, MinLength } from "class-validator";
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class CreateUserDto {
-    @IsString({ message: "Nama harus berupa teks" })
-    @IsNotEmpty({ message: "Nama Harus Diisi" })
-    readonly nama: string;
+  @IsString()
+  @IsNotEmpty({ message: 'Nama harus diisi' })
+  @MaxLength(100)
+  nama: string;
 
-    @IsNotEmpty({ message: "Email Harus Diisi" })
-    @IsEmail({}, { message: "Format Email tidak valid" })
-    readonly email: string;
+  @IsEmail({}, { message: 'Format email tidak valid' })
+  @MaxLength(150)
+  email: string;
 
-    @IsNotEmpty({ message: "Password Harus Diisi" })
-    @MinLength(8, { message: "Password minimal 8 karakter" })
-    @MaxLength(12, { message: "Password maksimal 12 karakter" })
-    readonly password: string;
+  @IsString()
+  @MinLength(8, { message: 'Password minimal 8 karakter' })
+  @MaxLength(72)
+  password: string;
 
-    @IsNumber({}, { message: "Phone harus berupa angka" })
-    readonly phone: number;
+  @IsOptional()
+  @Matches(/^\d{8,15}$/, { message: 'Nomor telepon harus 8-15 digit angka' })
+  phone?: string;
 
-    @IsString({ message: "Alamat harus berupa teks" })
-    @IsNotEmpty({ message: "Alamat Harus Diisi" })
-    readonly alamat: string;
+  @IsOptional()
+  @IsString()
+  alamat?: string;
 }

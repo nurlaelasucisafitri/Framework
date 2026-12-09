@@ -50,6 +50,9 @@ export class Book {
     @JoinColumn({ name: 'publisher_id' })
     publisher: Publisher | null;
 
+    @Column({ type: 'uuid', name: 'created_by', nullable: true })
+    created_by: string | null;
+
     @OneToMany('BookAuthor', 'book')
     bookAuthors: BookAuthor[];
 
