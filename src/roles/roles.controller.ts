@@ -8,7 +8,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../common/guards/permissions.guard.js';
 import { RequirePermissions } from '../common/decorators/permissions.decorator.js';
 
-@Controller('roles')
+// bisa diakses lewat /role/... (sesuai spek dosen) maupun /roles/...
+@Controller(['role', 'roles'])
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
@@ -43,11 +44,11 @@ export class RolesController {
     return this.rolesService.remove(id);
   }
 
-  // tambah satu permission ke role
-  @Post(':id/permissions')
+  // tambah satu permission ke role: POST /role/:id/assign-permission
+  @Post(':id/assign-permission')
   @RequirePermissions({ action: 'update', subject: 'Role' })
   assignPermission(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AssignPermissionDto) {
-    return this.rolesService.assignPermission(id, dto.permissionId);
+    return this.rolesService.assignPermission(id, dto.permission);
   }
 
   // ganti seluruh permission role (transaksi)

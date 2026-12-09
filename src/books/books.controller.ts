@@ -4,6 +4,7 @@ import { CreateBookDto } from './dto/create-book dto.js';
 import { UpdateBookDto } from './dto/update-book.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../common/guards/permissions.guard.js';
+import { Public } from '../common/decorators/public.decorator.js';
 import { RequirePermissions } from '../common/decorators/permissions.decorator.js';
 import type { AuthRequest } from '../common/types/auth-request.type.js';
 
@@ -14,9 +15,10 @@ import type { AuthRequest } from '../common/types/auth-request.type.js';
 export class BooksController {
     constructor(private readonly booksService: BooksService) {}
 
+    // katalog buku dapat dilihat tanpa login
     // menampilkan semua buku
     @Get()
-    @RequirePermissions({ action: 'read', subject: 'Book' })
+    @Public()
     getbooks() {
         return this.booksService.findAll();
     }
@@ -30,7 +32,7 @@ export class BooksController {
 
     // menampilkan data buku berdasarkan id
     @Get(':id')
-    @RequirePermissions({ action: 'read', subject: 'Book' })
+    @Public()
     getBookById(@Param('id', ParseUUIDPipe) id: string) {
         return this.booksService.findById(id);
     }

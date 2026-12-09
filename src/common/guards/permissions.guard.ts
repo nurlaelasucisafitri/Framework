@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator.js';
 import type { RequiredPermission } from '../decorators/permissions.decorator.js';
 import { PermissionsService } from '../../permissions/permissions.service.js';
@@ -17,6 +18,12 @@ export class PermissionsGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+
     const required = this.reflector.getAllAndOverride<RequiredPermission[]>(PERMISSIONS_KEY, [
       context.getHandler(),
       context.getClass(),

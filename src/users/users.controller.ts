@@ -5,7 +5,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../common/guards/permissions.guard.js';
 import { RequirePermissions } from '../common/decorators/permissions.decorator.js';
 
-@Controller('users')
+// bisa diakses lewat /user/... (sesuai spek dosen) maupun /users/...
+@Controller(['user', 'users'])
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -22,10 +23,11 @@ export class UsersController {
     return this.usersService.findOne(id);
   }
 
-  @Post(':id/roles')
+  // tetapkan role ke user: POST /user/:id/assign-role
+  @Post(':id/assign-role')
   @RequirePermissions({ action: 'update', subject: 'User' })
   assignRole(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AssignRoleDto) {
-    return this.usersService.assignRole(id, dto.roleId);
+    return this.usersService.assignRole(id, dto.role);
   }
 
   @Delete(':id/roles/:roleId')
