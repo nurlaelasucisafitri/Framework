@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { subject } from '@casl/ability';
+import type { AppAbility } from '../casl/casl-ability.factory.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateBookDto } from './dto/create-book dto.js';
@@ -23,6 +25,13 @@ export class BooksService {
         publisher: true,
         bookAuthors: { author: true },
     };
+
+    // ABAC: cek izin untuk DATA buku tertentu (mis. editor hanya boleh buku miliknya)
+    private assertCan(ability: AppAbility, action: 'update' | 'delete', book: Book) {
+        if (!ability.can(action, subject('Book', book))) {
+            throw new ForbiddenException('Anda hanya boleh mengubah/menghapus buku milik Anda sendiri');
+        }
+    }
 
     // mencari semua data buku
     async findAll(): Promise<Book[]> {
@@ -60,23 +69,28 @@ export class BooksService {
     }
 
     // menyimpan data buku baru
-    async create(book: CreateBookDto): Promise<Book> {
+    async create(book: CreateBookDto, userId: string): Promise<Book> {
         await this.checkRelations(book.category_id, book.publisher_id);
 
-        const newBook = this.bookRepository.create(book);
+        // created_by selalu diisi dari token, bukan dari body request
+        const newBook = this.bookRepository.create({ ...book, created_by: userId });
         const saved = await this.bookRepository.save(newBook);
 
         return await this.findById(saved.id);
     }
 
     // mengubah data buku
-    async update(id: string, updateBook: UpdateBookDto): Promise<Book> {
-        await this.findById(id);
+    async update(id: string, updateBook: UpdateBookDto, ability: AppAbility): Promise<Book> {
+        const book = await this.findById(id);
+        this.assertCan(ability, 'update', book);
         await this.checkRelations(updateBook.category_id, updateBook.publisher_id);
 
         // buang field yang tidak dikirim supaya tidak menimpa data lama
+        // created_by & id tidak boleh diubah lewat body
         const data = Object.fromEntries(
-            Object.entries(updateBook).filter(([, value]) => value !== undefined),
+            Object.entries(updateBook).filter(
+                ([key, value]) => value !== undefined && key !== 'created_by' && key !== 'id',
+            ),
         ) as UpdateBookDto;
 
         if (Object.keys(data).length > 0) {
@@ -87,8 +101,9 @@ export class BooksService {
     }
 
     // menghapus buku (soft delete)
-    async remove(id: string): Promise<{ message: string; deletedId: string }> {
-        await this.findById(id);
+    async remove(id: string, ability: AppAbility): Promise<{ message: string; deletedId: string }> {
+        const book = await this.findById(id);
+        this.assertCan(ability, 'delete', book);
 
         await this.bookRepository.softDelete(id);
 

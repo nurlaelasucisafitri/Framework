@@ -17,11 +17,17 @@ import { BookAuthorsModule } from './book-authors/book-authors.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
+import { RolesModule } from './roles/roles.module.js';
+import { PermissionsModule } from './permissions/permissions.module.js';
+import { CaslModule } from './casl/casl.module.js';
+import { SeedModule } from './seed/seed.module.js';
 
 @Module({
   imports: [
     BooksModule,
     AuthModule,
+    SeedModule,
+    CaslModule,
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({
@@ -34,6 +40,8 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
         DB_USERNAME: Joi.string().required(),
         DB_PASSWORD: Joi.string().required(),
         DB_DATABASE: Joi.string().required(),
+        JWT_SECRET: Joi.string().min(32).required(),
+        JWT_EXPIRES_IN: Joi.string().default('15m'),
       }),
     }),
 
@@ -46,11 +54,13 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
         username: configService.get<string>('DB_USERNAME'),
         password: configService.get<string>('DB_PASSWORD'),
         database: configService.get<string>('DB_DATABASE'),
+        JWT_SECRET: Joi.string().min(32).required(),
+        JWT_EXPIRES_IN: Joi.string().default('15m'),
 
         //otomatis sync .entity ke table 
         autoLoadEntities: true,
 
-        synchronize: configService.get<string>('NODE_ENV') === 'development'
+        synchronize: configService.get<string>('NODE_ENV') === 'development',
       })
     }),
 
@@ -73,6 +83,10 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
     PaymentsModule,
 
     ShipmentsModule,
+
+    RolesModule,
+
+    PermissionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

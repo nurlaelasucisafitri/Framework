@@ -3,9 +3,11 @@ import {
     CreateDateColumn,
     DeleteDateColumn,
     Entity,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
-} from "typeorm";
+} from 'typeorm';
+import { UserRole } from '../../roles/entities/user-role.entity.js';
 
 @Entity({ name: 'users' })
 export class User {
@@ -18,14 +20,21 @@ export class User {
     @Column({ type: 'varchar', length: 100, unique: true })
     email: string;
 
-    @Column({ type: 'varchar', length: 255 })
+    // hanya menyimpan hash, tidak ikut terambil kecuali diminta
+    @Column({ type: 'varchar', length: 255, select: false })
     password: string;
 
-    @Column({ type: 'bigint' })
-    phone: number;
+    @Column({ type: 'bigint', nullable: true })
+    phone: number | null;
 
-    @Column({ type: 'text' })
-    alamat: string;
+    @Column({ type: 'text', nullable: true })
+    alamat: string | null;
+
+    @Column({ name: 'is_active', type: 'boolean', default: true })
+    isActive: boolean;
+
+    @OneToMany('UserRole', 'user')
+    userRoles: UserRole[];
 
     @CreateDateColumn({ name: 'created_at' })
     createdAt: Date;
